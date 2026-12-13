@@ -1,0 +1,1749 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Dev &amp; Bots • Junior — Telegram Mini App</title>
+    <!-- Подключаем Telegram WebApp SDK -->
+    <script src="https://telegram.org/js/telegram-web-app.js"></script>
+    <!-- Подключаем Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Иконки Lucide -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <!-- Шрифт Inter -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+    <script>
+        // Конфигурация Tailwind CSS с поддержкой темной темы и CSS-переменных Telegram
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', '-apple-system', 'BlinkMacSystemFont', 'sans-serif'],
+                    },
+                    colors: {
+                        tg: {
+                            bg: 'var(--tg-theme-bg-color, #ffffff)',
+                            secondary: 'var(--tg-theme-secondary-bg-color, #f4f4f5)',
+                            text: 'var(--tg-theme-text-color, #000000)',
+                            hint: 'var(--tg-theme-hint-color, #707579)',
+                            link: 'var(--tg-theme-link-color, #3390ec)',
+                            button: 'var(--tg-theme-button-color, #3390ec)',
+                            buttonText: 'var(--tg-theme-button-text-color, #ffffff)',
+                        }
+                    }
+                }
+            }
+        };
+    </script>
+
+    <style>
+        /* Базовые цветовые токены светлой темы Telegram */
+        :root {
+            --tg-theme-bg-color: #ffffff;
+            --tg-theme-secondary-bg-color: #f3f4f6;
+            --tg-theme-text-color: #111827;
+            --tg-theme-hint-color: #6b7280;
+            --tg-theme-link-color: #2563eb;
+            --tg-theme-button-color: #2563eb;
+            --tg-theme-button-text-color: #ffffff;
+        }
+
+        /* Цветовые токены темной темы Telegram */
+        .dark-theme {
+            --tg-theme-bg-color: #18222d;
+            --tg-theme-secondary-bg-color: #131b24;
+            --tg-theme-text-color: #ffffff;
+            --tg-theme-hint-color: #7d8b99;
+            --tg-theme-link-color: #64b5f6;
+            --tg-theme-button-color: #2ea6ff;
+            --tg-theme-button-text-color: #ffffff;
+        }
+
+        body {
+            background-color: var(--tg-theme-secondary-bg-color);
+            color: var(--tg-theme-text-color);
+            -webkit-tap-highlight-color: transparent;
+            user-select: none;
+            overflow-x: hidden;
+        }
+
+        /* Скрытие полос прокрутки у горизонтальных панелей категорий */
+        .no-scrollbar::-webkit-scrollbar {
+            display: none;
+        }
+        .no-scrollbar {
+            -ms-overflow-style: none;
+            scrollbar-width: none;
+        }
+
+        /* Плавные анимации появления экранов и модальных окон */
+        .fade-in {
+            animation: fadeIn 0.2s ease-out forwards;
+        }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(6px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .slide-up {
+            animation: slideUp 0.28s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+        }
+        @keyframes slideUp {
+            from { transform: translateY(100%); }
+            to { transform: translateY(0); }
+        }
+    </style>
+</head>
+<body class="pb-24 transition-colors duration-200">
+
+    <!-- Контейнер всплывающих уведомлений (Toast) -->
+    <div id="toast-container" class="fixed top-4 left-1/2 -translate-x-1/2 z-[100] flex flex-col gap-2 w-[90%] max-w-sm pointer-events-none"></div>
+
+    <!-- Шапка мини-приложения -->
+    <header class="sticky top-0 z-30 bg-[var(--tg-theme-bg-color)]/90 backdrop-blur-md border-b border-black/5 dark:border-white/10 px-4 py-3 flex items-center justify-between">
+        <div class="flex items-center gap-2.5 min-w-0">
+            <div id="shop-logo" onclick="handleSecretAdminTap()" class="w-9 h-9 rounded-xl bg-[var(--tg-theme-button-color)] text-[var(--tg-theme-button-text-color)] flex items-center justify-center font-bold text-lg shadow-sm cursor-pointer active:scale-95 transition shrink-0">
+                ⚡
+            </div>
+            <div class="min-w-0">
+                <h1 id="header-shop-name" class="font-bold text-base leading-tight truncate">Dev &amp; Bots • Junior</h1>
+                <p id="header-subtitle" class="text-xs text-[var(--tg-theme-hint-color)] truncate">Боты, сайты и скрипты — прямой заказ в Telegram</p>
+            </div>
+        </div>
+        <div class="flex items-center gap-2 shrink-0">
+            <!-- Переключатель светлой/темной темы -->
+            <button type="button" onclick="toggleTheme()" class="p-2 rounded-full bg-[var(--tg-theme-secondary-bg-color)] text-[var(--tg-theme-text-color)] active:scale-90 transition" title="Сменить тему">
+                <i data-lucide="moon" id="theme-icon" class="w-4 h-4"></i>
+            </button>
+            <!-- Быстрый переход в чат с менеджером -->
+            <button type="button" onclick="openDirectChat()" class="px-2.5 py-1.5 rounded-xl text-xs font-medium bg-[var(--tg-theme-button-color)]/10 text-[var(--tg-theme-button-color)] active:scale-95 transition flex items-center gap-1">
+                <i data-lucide="send" class="w-3.5 h-3.5"></i>
+                <span>Чат</span>
+            </button>
+        </div>
+    </header>
+
+    <!-- Основной контент приложения -->
+    <main id="app-content" class="max-w-lg mx-auto px-4 pt-4">
+
+        <!-- ==================== ЭКРАН 1: ВИТРИНА УСЛУГ ==================== -->
+        <section id="view-catalog" class="fade-in space-y-4">
+            <!-- Строка поиска по услугам и тарифам -->
+            <div class="relative">
+                <i data-lucide="search" class="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-[var(--tg-theme-hint-color)]"></i>
+                <input type="text" id="search-input" oninput="renderCatalog()" placeholder="Поиск услуг, тарифов и задач..."
+                    class="w-full pl-10 pr-4 py-2.5 rounded-2xl bg-[var(--tg-theme-bg-color)] text-sm outline-none border border-black/5 dark:border-white/10 focus:border-[var(--tg-theme-button-color)] transition">
+            </div>
+
+            <!-- Горизонтальная лента категорий -->
+            <div id="category-tabs" class="flex gap-2 overflow-x-auto no-scrollbar pb-1">
+                <!-- Генерируется динамически через JS -->
+            </div>
+
+            <!-- Сетка карточек услуг -->
+            <div id="products-grid" class="grid grid-cols-2 gap-3">
+                <!-- Генерируется динамически через JS -->
+            </div>
+        </section>
+
+        <!-- ==================== ЭКРАН 2: ПОДБОРКА НЕСКОЛЬКИХ УСЛУГ ==================== -->
+        <section id="view-cart" class="hidden fade-in space-y-4">
+            <div class="flex items-center justify-between">
+                <div>
+                    <h2 class="text-xl font-bold">Подборка услуг</h2>
+                    <p class="text-xs text-[var(--tg-theme-hint-color)]">Отправьте выбранные услуги и тарифы одним сообщением</p>
+                </div>
+                <button type="button" onclick="clearCart()" id="clear-cart-btn" class="text-xs text-red-500 font-medium hidden">Очистить</button>
+            </div>
+
+            <!-- Список добавленных в подборку услуг -->
+            <div id="cart-items-list" class="space-y-2.5">
+                <!-- Генерируется динамически через JS -->
+            </div>
+
+            <!-- Блок формирования и отправки заявки в чат -->
+            <div id="checkout-section" class="hidden space-y-4 pt-2">
+                <!-- Комментарий клиента -->
+                <div class="bg-[var(--tg-theme-bg-color)] p-3.5 rounded-2xl border border-black/5 dark:border-white/10 space-y-2">
+                    <label for="cart-comment-input" class="text-xs font-medium text-[var(--tg-theme-hint-color)] block">Комментарий или задача (необязательно)</label>
+                    <textarea id="cart-comment-input" oninput="updateCartPreview()" rows="2" placeholder="Опишите задачу, ссылки, сроки или пожелания..."
+                        class="w-full px-3 py-2 rounded-xl bg-[var(--tg-theme-secondary-bg-color)] text-sm outline-none resize-none"></textarea>
+                </div>
+
+                <!-- Живой предпросмотр итогового сообщения -->
+                <div class="bg-[var(--tg-theme-bg-color)] p-3.5 rounded-2xl border border-black/5 dark:border-white/10 space-y-2">
+                    <div class="flex items-center justify-between">
+                        <span class="text-xs font-semibold text-[var(--tg-theme-hint-color)]">Готовый текст заявки в чат:</span>
+                        <button type="button" onclick="copyGeneratedText(lastCartMessageText)" class="text-xs text-[var(--tg-theme-button-color)] font-medium flex items-center gap-1 active:scale-95 transition">
+                            <i data-lucide="copy" class="w-3.5 h-3.5"></i> Копировать
+                        </button>
+                    </div>
+                    <pre id="cart-message-preview" class="text-xs whitespace-pre-wrap font-sans bg-[var(--tg-theme-secondary-bg-color)] p-3 rounded-xl text-[var(--tg-theme-text-color)] leading-relaxed"></pre>
+                </div>
+
+                <!-- Ориентировочная сумма -->
+                <div class="bg-[var(--tg-theme-bg-color)] p-4 rounded-2xl border border-black/5 dark:border-white/10 flex justify-between items-center">
+                    <div>
+                        <span class="text-xs text-[var(--tg-theme-hint-color)] block">Ориентировочная сумма</span>
+                        <span class="text-[11px] text-[var(--tg-theme-hint-color)]">Детали и сроки обсуждаются в чате</span>
+                    </div>
+                    <span id="summary-total" class="font-bold text-lg">0 ₽</span>
+                </div>
+
+                <!-- Кнопка перехода в чат с готовым текстом -->
+                <button type="button" onclick="sendCartToTelegramChat()" class="w-full py-3.5 rounded-2xl bg-[var(--tg-theme-button-color)] text-[var(--tg-theme-button-text-color)] font-semibold text-base shadow-lg shadow-[var(--tg-theme-button-color)]/25 active:scale-[0.98] transition flex items-center justify-center gap-2">
+                    <i data-lucide="send" class="w-5 h-5"></i>
+                    <span>Отправить заявку в чат</span>
+                </button>
+            </div>
+        </section>
+
+        <!-- ==================== ЭКРАН 3: АДМИН-ПАНЕЛЬ ==================== -->
+        <section id="view-admin" class="hidden fade-in space-y-4">
+            <div class="flex items-center justify-between">
+                <div>
+                    <h2 class="text-xl font-bold">Админ-панель</h2>
+                    <p class="text-xs text-[var(--tg-theme-hint-color)]">Услуги, тарифы, чат, журнал заявок и экспорт</p>
+                </div>
+                <button type="button" onclick="resetDemoData()" class="px-2.5 py-1.5 rounded-xl bg-red-500/10 text-red-500 text-xs font-medium active:scale-95 transition">
+                    Сброс
+                </button>
+            </div>
+
+            <!-- Вкладки внутри админ-панели -->
+            <div class="grid grid-cols-4 gap-1 p-1 rounded-2xl bg-[var(--tg-theme-bg-color)] border border-black/5 dark:border-white/10">
+                <button type="button" onclick="switchAdminSubtab('products')" id="admin-tab-products" class="py-2 rounded-xl text-[11px] font-semibold bg-[var(--tg-theme-button-color)] text-[var(--tg-theme-button-text-color)] transition">
+                    Услуги
+                </button>
+                <button type="button" onclick="switchAdminSubtab('leads')" id="admin-tab-leads" class="py-2 rounded-xl text-[11px] font-semibold text-[var(--tg-theme-hint-color)] transition">
+                    Заявки
+                </button>
+                <button type="button" onclick="switchAdminSubtab('settings')" id="admin-tab-settings" class="py-2 rounded-xl text-[11px] font-semibold text-[var(--tg-theme-hint-color)] transition">
+                    Чат и ID
+                </button>
+                <button type="button" onclick="switchAdminSubtab('export')" id="admin-tab-export" class="py-2 rounded-xl text-[11px] font-semibold text-[var(--tg-theme-hint-color)] transition">
+                    Экспорт
+                </button>
+            </div>
+
+            <!-- Подвкладка 1: Управление услугами и тарифами -->
+            <div id="admin-sub-products" class="space-y-3">
+                <button type="button" onclick="openProductEditor()" class="w-full py-3 rounded-2xl border-2 border-dashed border-[var(--tg-theme-button-color)] text-[var(--tg-theme-button-color)] font-semibold text-sm flex items-center justify-center gap-2 hover:bg-[var(--tg-theme-button-color)]/5 active:scale-[0.99] transition">
+                    <i data-lucide="plus-circle" class="w-4 h-4"></i>
+                    <span>Добавить услугу и тарифы</span>
+                </button>
+
+                <div id="admin-products-list" class="space-y-2.5">
+                    <!-- Список услуг для редактирования -->
+                </div>
+            </div>
+
+            <!-- Подвкладка 2: Журнал сформированных заявок -->
+            <div id="admin-sub-leads" class="hidden space-y-3">
+                <div class="bg-[var(--tg-theme-bg-color)] p-3.5 rounded-2xl border border-black/5 dark:border-white/10 flex items-center justify-between">
+                    <div>
+                        <h3 class="font-semibold text-sm">Журнал сформированных заявок</h3>
+                        <p class="text-[11px] text-[var(--tg-theme-hint-color)]">Фиксирует переходы в чат с готовым текстом</p>
+                    </div>
+                    <button type="button" onclick="clearLeadsLog()" id="clear-leads-btn" class="px-2.5 py-1.5 rounded-xl bg-red-500/10 text-red-500 text-xs font-medium hidden">
+                        Очистить
+                    </button>
+                </div>
+                <div id="admin-leads-list" class="space-y-2.5">
+                    <!-- Журнал заявок рендерится через JS -->
+                </div>
+            </div>
+
+            <!-- Подвкладка 3: Настройки чата, витрины и прав доступа по TG ID -->
+            <div id="admin-sub-settings" class="hidden space-y-4">
+                <!-- Настройки чата для перенаправления -->
+                <div class="bg-[var(--tg-theme-bg-color)] p-4 rounded-2xl border border-black/5 dark:border-white/10 space-y-3">
+                    <div class="flex items-center gap-2 text-[var(--tg-theme-button-color)]">
+                        <i data-lucide="message-square-plus" class="w-4 h-4"></i>
+                        <h3 class="font-semibold text-sm">Чат приема заявок</h3>
+                    </div>
+                    <div>
+                        <label for="setting-target-username" class="text-xs text-[var(--tg-theme-hint-color)] block mb-1">Username получателя в Telegram (без @ или с @) *</label>
+                        <input type="text" id="setting-target-username" oninput="saveShopSettings()" placeholder="glebfromastraa"
+                            class="w-full px-3 py-2.5 rounded-xl bg-[var(--tg-theme-secondary-bg-color)] text-sm font-medium outline-none border border-transparent focus:border-[var(--tg-theme-button-color)]">
+                        <p class="text-[11px] text-[var(--tg-theme-hint-color)] mt-1">Ссылка вида <code>https://t.me/username?text=...</code> откроется через <code>Telegram.WebApp.openTelegramLink()</code>.</p>
+                    </div>
+                    <div>
+                        <label for="setting-greeting" class="text-xs text-[var(--tg-theme-hint-color)] block mb-1">Приветственная строка заявки</label>
+                        <input type="text" id="setting-greeting" oninput="saveShopSettings()" placeholder="Здравствуйте! Хочу оформить заявку:"
+                            class="w-full px-3 py-2 rounded-xl bg-[var(--tg-theme-secondary-bg-color)] text-sm outline-none">
+                    </div>
+                    <label class="flex items-center justify-between pt-1 cursor-pointer">
+                        <div>
+                            <div class="text-xs font-medium">Добавлять данные клиента из Telegram</div>
+                            <div class="text-[11px] text-[var(--tg-theme-hint-color)]">Имя, @username и ID из initDataUnsafe</div>
+                        </div>
+                        <input type="checkbox" id="setting-include-user" onchange="saveShopSettings()" class="w-5 h-5 accent-[var(--tg-theme-button-color)] rounded">
+                    </label>
+                </div>
+
+                <!-- Настройки оформления витрины -->
+                <div class="bg-[var(--tg-theme-bg-color)] p-4 rounded-2xl border border-black/5 dark:border-white/10 space-y-3">
+                    <h3 class="font-semibold text-sm">Оформление витрины</h3>
+                    <div>
+                        <label for="setting-shop-name" class="text-xs text-[var(--tg-theme-hint-color)] block mb-1">Название проекта / студии</label>
+                        <input type="text" id="setting-shop-name" oninput="saveShopSettings()" class="w-full px-3 py-2 rounded-xl bg-[var(--tg-theme-secondary-bg-color)] text-sm outline-none">
+                    </div>
+                    <div>
+                        <label for="setting-shop-subtitle" class="text-xs text-[var(--tg-theme-hint-color)] block mb-1">Слоган / подзаголовок</label>
+                        <input type="text" id="setting-shop-subtitle" oninput="saveShopSettings()" class="w-full px-3 py-2 rounded-xl bg-[var(--tg-theme-secondary-bg-color)] text-sm outline-none">
+                    </div>
+                    <div class="grid grid-cols-2 gap-3">
+                        <div>
+                            <label for="setting-currency" class="text-xs text-[var(--tg-theme-hint-color)] block mb-1">Валюта</label>
+                            <select id="setting-currency" onchange="saveShopSettings()" class="w-full px-3 py-2 rounded-xl bg-[var(--tg-theme-secondary-bg-color)] text-sm outline-none">
+                                <option value="₽">Рубли (₽)</option>
+                                <option value="$">Доллары ($)</option>
+                                <option value="€">Евро (€)</option>
+                                <option value="AED">Дирхамы (AED)</option>
+                                <option value="₸">Тенге (₸)</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label for="setting-logo" class="text-xs text-[var(--tg-theme-hint-color)] block mb-1">Эмодзи логотипа</label>
+                            <input type="text" id="setting-logo" maxlength="2" oninput="saveShopSettings()" class="w-full px-3 py-2 rounded-xl bg-[var(--tg-theme-secondary-bg-color)] text-sm text-center outline-none">
+                        </div>
+                    </div>
+                    <label class="flex items-center justify-between pt-2 border-t border-black/5 dark:border-white/10 cursor-pointer">
+                        <div>
+                            <div class="text-xs font-medium">Скрывать вкладку «Админка» в нижнем меню</div>
+                            <div class="text-[11px] text-[var(--tg-theme-hint-color)]">Для админа останется вход по клику на логотип или ?admin=1</div>
+                        </div>
+                        <input type="checkbox" id="setting-hide-admin-tab" onchange="saveShopSettings()" class="w-5 h-5 accent-[var(--tg-theme-button-color)] rounded">
+                    </label>
+                </div>
+
+                <!-- Управление доступом по Telegram User ID -->
+                <div class="bg-[var(--tg-theme-bg-color)] p-4 rounded-2xl border border-black/5 dark:border-white/10 space-y-3">
+                    <div class="flex items-center gap-2 text-[var(--tg-theme-button-color)]">
+                        <i data-lucide="shield-check" class="w-4 h-4"></i>
+                        <h3 class="font-semibold text-sm">Доступ к админке по Telegram ID</h3>
+                    </div>
+
+                    <!-- Информация о текущем пользователе Telegram -->
+                    <div id="current-tg-user-card" class="p-3 rounded-xl bg-[var(--tg-theme-secondary-bg-color)] space-y-2">
+                        <!-- Рендерится через JS -->
+                    </div>
+
+                    <!-- Добавление нового Telegram ID -->
+                    <div class="space-y-1.5">
+                        <label for="new-admin-id-input" class="text-xs text-[var(--tg-theme-hint-color)] block">Добавить разрешенный Telegram User ID (число):</label>
+                        <div class="flex gap-2">
+                            <input type="number" id="new-admin-id-input" placeholder="1096714189"
+                                class="flex-1 px-3 py-2 rounded-xl bg-[var(--tg-theme-secondary-bg-color)] text-sm outline-none border border-transparent focus:border-[var(--tg-theme-button-color)]">
+                            <button type="button" onclick="addAdminIdFromInput()" class="px-3.5 py-2 rounded-xl bg-[var(--tg-theme-button-color)] text-[var(--tg-theme-button-text-color)] text-xs font-semibold active:scale-95 transition shrink-0">
+                                Добавить ID
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Список разрешенных ID -->
+                    <div class="space-y-1.5">
+                        <span class="text-xs text-[var(--tg-theme-hint-color)] block">Список администраторов:</span>
+                        <div id="admin-ids-list" class="space-y-1.5">
+                            <!-- Рендерится через JS -->
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Подвкладка 4: Экспорт актуального INITIAL_APP_CONFIG -->
+            <div id="admin-sub-export" class="hidden space-y-3">
+                <div class="bg-[var(--tg-theme-bg-color)] p-4 rounded-2xl border border-black/5 dark:border-white/10 space-y-3">
+                    <h3 class="font-semibold text-sm">Экспорт конфигурации INITIAL_APP_CONFIG</h3>
+                    <p class="text-xs text-[var(--tg-theme-hint-color)] leading-relaxed">
+                        Скопируйте сформированный блок <code>INITIAL_APP_CONFIG</code> и вставьте его в ваш <code>index.html</code>, чтобы новые услуги, тарифы, настройки чата и список <code>adminIds</code> сохранялись у всех пользователей после публикации.
+                    </p>
+                    <button type="button" onclick="generateExportCode()" class="w-full py-2.5 rounded-xl bg-[var(--tg-theme-button-color)] text-[var(--tg-theme-button-text-color)] text-xs font-semibold flex items-center justify-center gap-1.5 active:scale-95 transition">
+                        <i data-lucide="code-2" class="w-4 h-4"></i>
+                        <span>Сформировать и скопировать INITIAL_APP_CONFIG</span>
+                    </button>
+                    <textarea id="export-code-box" readonly rows="10" placeholder="Нажмите кнопку выше, чтобы сгенерировать актуальный INITIAL_APP_CONFIG..."
+                        class="w-full p-2.5 rounded-xl bg-[var(--tg-theme-secondary-bg-color)] font-mono text-[10px] outline-none"></textarea>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <!-- ==================== МОДАЛЬНОЕ ОКНО: ВЫБОР ТАРИФА И ОТПРАВКА ЗАЯВКИ В ЧАТ ==================== -->
+    <div id="product-modal" class="fixed inset-0 z-50 hidden">
+        <div onclick="closeProductModal()" class="absolute inset-0 bg-black/50 backdrop-blur-xs transition-opacity"></div>
+        <div class="absolute bottom-0 left-0 right-0 max-w-lg mx-auto bg-[var(--tg-theme-bg-color)] rounded-t-3xl p-5 slide-up max-h-[92vh] overflow-y-auto shadow-2xl">
+            <div class="w-10 h-1 bg-gray-300 dark:bg-gray-600 rounded-full mx-auto mb-4"></div>
+
+            <div class="flex items-start gap-4 mb-4">
+                <div id="modal-prod-img" class="w-20 h-20 rounded-2xl bg-[var(--tg-theme-secondary-bg-color)] flex items-center justify-center text-4xl shrink-0 overflow-hidden">
+                    🤖
+                </div>
+                <div class="flex-1 min-w-0">
+                    <span id="modal-prod-category" class="text-[11px] font-medium px-2 py-0.5 rounded-md bg-[var(--tg-theme-button-color)]/10 text-[var(--tg-theme-button-color)]">Категория</span>
+                    <h3 id="modal-prod-title" class="text-lg font-bold mt-1 leading-snug">Название услуги</h3>
+                    <p id="modal-prod-badge" class="text-xs text-emerald-500 font-medium mt-0.5"></p>
+                </div>
+                <button type="button" onclick="closeProductModal()" class="p-1.5 rounded-full bg-[var(--tg-theme-secondary-bg-color)] text-[var(--tg-theme-hint-color)] shrink-0">
+                    <i data-lucide="x" class="w-4 h-4"></i>
+                </button>
+            </div>
+
+            <p id="modal-prod-desc" class="text-sm text-[var(--tg-theme-hint-color)] leading-relaxed mb-4">
+                Подробное описание услуги...
+            </p>
+
+            <!-- Список тарифов выбранной услуги -->
+            <div class="mb-4">
+                <label class="text-xs font-semibold uppercase tracking-wider text-[var(--tg-theme-hint-color)] block mb-2">1. Выберите тариф:</label>
+                <div id="modal-tariffs-list" class="space-y-2">
+                    <!-- Тарифы рендерятся динамически -->
+                </div>
+            </div>
+
+            <!-- Комментарий клиента -->
+            <div class="mb-4">
+                <label for="modal-client-note" class="text-xs font-semibold uppercase tracking-wider text-[var(--tg-theme-hint-color)] block mb-1.5">2. Комментарий к заявке (необязательно):</label>
+                <input type="text" id="modal-client-note" oninput="updateModalPreview()" placeholder="Задача, пример, сроки или ссылка на проект..."
+                    class="w-full px-3.5 py-2.5 rounded-xl bg-[var(--tg-theme-secondary-bg-color)] text-sm outline-none border border-transparent focus:border-[var(--tg-theme-button-color)]">
+            </div>
+
+            <!-- Живой предпросмотр текста сообщения -->
+            <div class="mb-5 p-3 rounded-2xl bg-[var(--tg-theme-secondary-bg-color)] space-y-1.5">
+                <div class="flex items-center justify-between">
+                    <span class="text-[11px] font-semibold text-[var(--tg-theme-hint-color)]">Предпросмотр сообщения в чат:</span>
+                    <button type="button" onclick="copyGeneratedText(getSingleOrderMessage())" class="text-[11px] text-[var(--tg-theme-button-color)] font-medium flex items-center gap-1">
+                        <i data-lucide="copy" class="w-3 h-3"></i> Скопировать
+                    </button>
+                </div>
+                <pre id="modal-message-preview" class="text-xs whitespace-pre-wrap font-sans text-[var(--tg-theme-text-color)] leading-snug"></pre>
+            </div>
+
+            <!-- Кнопки заказа в чат и добавления в подборку -->
+            <div class="space-y-2">
+                <button type="button" onclick="orderSingleInChat()" class="w-full py-3.5 rounded-2xl bg-[var(--tg-theme-button-color)] text-[var(--tg-theme-button-text-color)] font-semibold text-base flex items-center justify-center gap-2 active:scale-[0.98] transition shadow-lg shadow-[var(--tg-theme-button-color)]/25">
+                    <i data-lucide="send" class="w-5 h-5"></i>
+                    <span>Заказать в чате • <span id="modal-selected-price">0 ₽</span></span>
+                </button>
+                <button type="button" onclick="addSelectedToCart()" class="w-full py-2.5 rounded-2xl bg-[var(--tg-theme-secondary-bg-color)] text-[var(--tg-theme-text-color)] font-medium text-xs flex items-center justify-center gap-1.5 active:scale-[0.98] transition">
+                    <i data-lucide="bookmark-plus" class="w-4 h-4"></i>
+                    <span>Добавить в подборку</span>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== МОДАЛЬНОЕ ОКНО: РЕДАКТОР УСЛУГИ И ТАРИФОВ ==================== -->
+    <div id="editor-modal" class="fixed inset-0 z-50 hidden">
+        <div onclick="closeProductEditor()" class="absolute inset-0 bg-black/50 backdrop-blur-xs"></div>
+        <div class="absolute bottom-0 left-0 right-0 max-w-lg mx-auto bg-[var(--tg-theme-bg-color)] rounded-t-3xl p-5 slide-up max-h-[92vh] overflow-y-auto shadow-2xl">
+            <div class="flex items-center justify-between mb-4">
+                <h3 id="editor-title" class="text-lg font-bold">Новая услуга</h3>
+                <button type="button" onclick="closeProductEditor()" class="p-1.5 rounded-full bg-[var(--tg-theme-secondary-bg-color)]">
+                    <i data-lucide="x" class="w-4 h-4"></i>
+                </button>
+            </div>
+
+            <form id="product-form" onsubmit="saveProductForm(event)" class="space-y-3.5">
+                <input type="hidden" id="edit-prod-id">
+
+                <div class="grid grid-cols-4 gap-2.5">
+                    <div class="col-span-1">
+                        <label for="edit-prod-emoji" class="text-xs text-[var(--tg-theme-hint-color)] block mb-1">Иконка</label>
+                        <input type="text" id="edit-prod-emoji" value="🚀" required class="w-full px-2 py-2.5 rounded-xl bg-[var(--tg-theme-secondary-bg-color)] text-center text-xl outline-none">
+                    </div>
+                    <div class="col-span-3">
+                        <label for="edit-prod-name" class="text-xs text-[var(--tg-theme-hint-color)] block mb-1">Название услуги *</label>
+                        <input type="text" id="edit-prod-name" placeholder="Например: Telegram-бот с оплатой" required class="w-full px-3 py-2.5 rounded-xl bg-[var(--tg-theme-secondary-bg-color)] text-sm outline-none">
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-2 gap-2.5">
+                    <div>
+                        <label for="edit-prod-category" class="text-xs text-[var(--tg-theme-hint-color)] block mb-1">Категория</label>
+                        <input type="text" id="edit-prod-category" list="category-suggestions" placeholder="Боты" required class="w-full px-3 py-2.5 rounded-xl bg-[var(--tg-theme-secondary-bg-color)] text-sm outline-none">
+                        <datalist id="category-suggestions">
+                            <option value="Боты">
+                            <option value="Веб">
+                            <option value="Автоматизация">
+                            <option value="Разработка ПО">
+                        </datalist>
+                    </div>
+                    <div>
+                        <label for="edit-prod-badge" class="text-xs text-[var(--tg-theme-hint-color)] block mb-1">Бейдж (необязательно)</label>
+                        <input type="text" id="edit-prod-badge" placeholder="Популярное / Топ" class="w-full px-3 py-2.5 rounded-xl bg-[var(--tg-theme-secondary-bg-color)] text-sm outline-none">
+                    </div>
+                </div>
+
+                <div>
+                    <label for="edit-prod-image" class="text-xs text-[var(--tg-theme-hint-color)] block mb-1">URL картинки (необязательно)</label>
+                    <input type="url" id="edit-prod-image" placeholder="https://..." class="w-full px-3 py-2 rounded-xl bg-[var(--tg-theme-secondary-bg-color)] text-sm outline-none">
+                </div>
+
+                <div>
+                    <label for="edit-prod-short-desc" class="text-xs text-[var(--tg-theme-hint-color)] block mb-1">Краткое описание для карточки</label>
+                    <input type="text" id="edit-prod-short-desc" placeholder="Кратко в 1–2 предложениях..." class="w-full px-3 py-2 rounded-xl bg-[var(--tg-theme-secondary-bg-color)] text-sm outline-none">
+                </div>
+
+                <div>
+                    <label for="edit-prod-desc" class="text-xs text-[var(--tg-theme-hint-color)] block mb-1">Полное описание услуги</label>
+                    <textarea id="edit-prod-desc" rows="2" placeholder="Подробно опишите состав работ, стек и формат..." class="w-full px-3 py-2 rounded-xl bg-[var(--tg-theme-secondary-bg-color)] text-sm outline-none"></textarea>
+                </div>
+
+                <!-- Конструктор тарифов услуги -->
+                <div class="pt-1">
+                    <div class="flex items-center justify-between mb-2">
+                        <label class="text-xs font-semibold uppercase text-[var(--tg-theme-hint-color)]">Тарифы, цены и примечания *</label>
+                        <button type="button" onclick="addTariffRow()" class="text-xs font-medium text-[var(--tg-theme-button-color)] flex items-center gap-1">
+                            <i data-lucide="plus" class="w-3.5 h-3.5"></i> Добавить тариф
+                        </button>
+                    </div>
+                    <div id="editor-tariffs-container" class="space-y-2">
+                        <!-- Строки тарифов добавляются через JS -->
+                    </div>
+                </div>
+
+                <div class="pt-3 flex gap-2">
+                    <button type="submit" class="flex-1 py-3 rounded-2xl bg-[var(--tg-theme-button-color)] text-[var(--tg-theme-button-text-color)] font-semibold text-sm active:scale-[0.98] transition">
+                        Сохранить услугу
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Нижняя навигационная панель -->
+    <nav class="fixed bottom-0 left-0 right-0 z-40 bg-[var(--tg-theme-bg-color)]/95 backdrop-blur-md border-t border-black/5 dark:border-white/10 px-2 py-1.5">
+        <div id="bottom-nav-grid" class="max-w-lg mx-auto grid grid-cols-3 gap-1">
+            <button type="button" onclick="switchTab('catalog')" id="nav-catalog" class="nav-btn flex flex-col items-center justify-center py-1.5 rounded-xl text-[var(--tg-theme-button-color)] transition">
+                <i data-lucide="layout-grid" class="w-5 h-5"></i>
+                <span class="text-[10px] font-medium mt-0.5">Услуги</span>
+            </button>
+            <button type="button" onclick="switchTab('cart')" id="nav-cart" class="nav-btn relative flex flex-col items-center justify-center py-1.5 rounded-xl text-[var(--tg-theme-hint-color)] transition">
+                <div class="relative">
+                    <i data-lucide="bookmark" class="w-5 h-5"></i>
+                    <span id="cart-badge" class="hidden absolute -top-1.5 -right-2 min-w-[16px] h-4 px-1 rounded-full bg-[var(--tg-theme-button-color)] text-[var(--tg-theme-button-text-color)] text-[10px] font-bold flex items-center justify-center">0</span>
+                </div>
+                <span class="text-[10px] font-medium mt-0.5">Подборка</span>
+            </button>
+            <button type="button" onclick="switchTab('admin')" id="nav-admin" class="nav-btn flex flex-col items-center justify-center py-1.5 rounded-xl text-[var(--tg-theme-hint-color)] transition">
+                <i data-lucide="sliders" class="w-5 h-5"></i>
+                <span class="text-[10px] font-medium mt-0.5">Админка</span>
+            </button>
+        </div>
+    </nav>
+
+    <script>
+        // ==================== КОНФИГУРАЦИЯ ПРИЛОЖЕНИЯ ====================
+        const INITIAL_APP_CONFIG = {
+            settings: {
+                name: "Dev & Bots • Junior",
+                tagline: "Боты, сайты и скрипты — прямой заказ в Telegram",
+                logo: "⚡",
+                currency: "₽",
+                managerUsername: "glebfromastraa",
+                greetingText: "Здравствуйте! Хочу оформить заявку:",
+                adminIds: [1096714189],
+                hideAdminTab: false
+            },
+            services: [
+                {
+                    id: "srv-1",
+                    title: "Telegram-боты на заказ",
+                    category: "Боты",
+                    badge: "Популярное",
+                    icon: "🤖",
+                    image: "",
+                    shortDesc: "Создание ботов для заявок, FAQ, записей, оплат и автоматизации в Telegram.",
+                    fullDesc: "Разработаю Telegram-бота под задачи бизнеса или личных проектов: удобное меню, кнопки, сбор заявок, база данных, приём оплат, подключение ИИ-API или простой Mini App.",
+                    tariffs: [
+                        { id: "t-101", name: "Простой бот / кейс", price: 5000, note: "Меню, анкета/заявки, уведомления в чат (первые кейсы — от 2 000 ₽)" },
+                        { id: "t-102", name: "Бот с БД или оплатами", price: 18000, note: "Хранение данных, запись/оплата или админка, срок 4–7 дней" },
+                        { id: "t-103", name: "Сложный бот / Mini App / ИИ", price: 35000, note: "Подключение API нейросетей или базовый Mini App (20 000–45 000 ₽)" }
+                    ]
+                },
+                {
+                    id: "srv-2",
+                    title: "Веб-разработка и сайты",
+                    category: "Веб",
+                    badge: "Топ",
+                    icon: "🌐",
+                    image: "",
+                    shortDesc: "Вёрстка, лендинги, многостраничные сайты и базовые интернет-магазины.",
+                    fullDesc: "Сделаю адаптивный сайт или доработаю существующий: вёрстка по макету, лендинг на конструкторе или коде, каталог товаров и корзина с оформлением заказа.",
+                    tariffs: [
+                        { id: "t-201", name: "Вёрстка / правки", price: 7000, note: "Правки на сайте или вёрстка отдельных блоков по макету (3 000–12 000 ₽)" },
+                        { id: "t-202", name: "Лендинг под ключ", price: 15000, note: "Адаптив, формы заявок, базовый запуск (5 000–20 000 ₽)" },
+                        { id: "t-203", name: "Многостраничник / магазин", price: 40000, note: "Несколько разделов или каталог, корзина и оплата (25 000–60 000 ₽)" }
+                    ]
+                },
+                {
+                    id: "srv-3",
+                    title: "Скрипты, парсеры и API",
+                    category: "Автоматизация",
+                    badge: "",
+                    icon: "⚙️",
+                    image: "",
+                    shortDesc: "Автоматизация рутины, сбор данных и интеграция сервисов по API.",
+                    fullDesc: "Напишу скрипт для автоматизации задач, парсер данных с выгрузкой в таблицы/файлы или связку сервисов через API, чтобы сэкономить ваше время.",
+                    tariffs: [
+                        { id: "t-301", name: "Скрипт / парсер", price: 6000, note: "Сбор данных или простая автоматизация рутинных действий (3 000–15 000 ₽)" },
+                        { id: "t-302", name: "Интеграция по API", price: 14000, note: "Обмен данными между сервисами, таблицы, вебхуки и логирование" }
+                    ]
+                },
+                {
+                    id: "srv-4",
+                    title: "MVP и веб-сервисы (Junior)",
+                    category: "Разработка ПО",
+                    badge: "Под задачу",
+                    icon: "🛠️",
+                    image: "",
+                    shortDesc: "Небольшие веб-приложения, личные кабинеты и прототипы для проверки гипотез.",
+                    fullDesc: "Соберу базовый веб-сервис или MVP с авторизацией, личным кабинетом и работой с базой данных — либо подключусь к задаче по почасовой ставке джуна.",
+                    tariffs: [
+                        { id: "t-401", name: "Почасовой формат (Junior)", price: 900, note: "Цена за 1 час работы (ориентир новичка: 500–1 200 ₽/час)" },
+                        { id: "t-402", name: "Базовый MVP / веб-сервис", price: 60000, note: "Авторизация, CRUD-логика и базовая админка (30 000–90 000 ₽)" }
+                    ]
+                }
+            ]
+        };
+
+        // ==================== ИНИЦИАЛИЗАЦИЯ TELEGRAM WEBAPP ====================
+        const tg = window.Telegram?.WebApp;
+        let tgUser = null;
+
+        if (tg) {
+            try {
+                tg.ready();
+                tg.expand();
+                if (tg.initDataUnsafe?.user) {
+                    tgUser = tg.initDataUnsafe.user;
+                }
+                if (tg.colorScheme === 'dark') {
+                    document.body.classList.add('dark-theme');
+                }
+            } catch (err) {
+                console.warn('Ошибка инициализации Telegram WebApp:', err);
+            }
+        }
+
+        // Тактильный отклик Telegram SDK с безопасным перехватом ошибок
+        function triggerHaptic(type = 'light') {
+            try {
+                if (tg?.HapticFeedback) {
+                    if (['light', 'medium', 'heavy'].includes(type)) {
+                        tg.HapticFeedback.impactOccurred(type);
+                    } else if (['success', 'error', 'warning'].includes(type)) {
+                        tg.HapticFeedback.notificationOccurred(type);
+                    }
+                }
+            } catch (e) {
+                // Игнорируем в среде вне Telegram
+            }
+        }
+
+        // ==================== СОСТОЯНИЕ И ХРАНИЛИЩЕ ====================
+        const STORAGE_KEY = 'dev_bots_junior_miniapp_v1';
+
+        function loadSavedData() {
+            try {
+                const raw = localStorage.getItem(STORAGE_KEY);
+                return raw ? JSON.parse(raw) : null;
+            } catch (e) {
+                return null;
+            }
+        }
+
+        const savedData = loadSavedData();
+
+        // Формируем список администраторов из конфига и локального хранилища
+        const configAdminIds = Array.isArray(INITIAL_APP_CONFIG.settings?.adminIds)
+            ? INITIAL_APP_CONFIG.settings.adminIds
+            : [];
+        const savedAdminIds = Array.isArray(savedData?.adminIds) ? savedData.adminIds : [];
+
+        const mergedAdminIds = Array.from(new Set([...configAdminIds, ...savedAdminIds]))
+            .map(Number)
+            .filter(id => Number.isFinite(id) && id > 0);
+
+        let state = {
+            adminIds: mergedAdminIds,
+            settings: savedData?.settings
+                ? { ...INITIAL_APP_CONFIG.settings, ...savedData.settings }
+                : JSON.parse(JSON.stringify(INITIAL_APP_CONFIG.settings)),
+            services: Array.isArray(savedData?.services) && savedData.services.length > 0
+                ? savedData.services
+                : JSON.parse(JSON.stringify(INITIAL_APP_CONFIG.services)),
+            cart: Array.isArray(savedData?.cart) ? savedData.cart : [],
+            leads: Array.isArray(savedData?.leads) ? savedData.leads : [],
+            activeTab: 'catalog',
+            selectedCategory: 'Все',
+            activeProductModal: null,
+            selectedTariffId: null
+        };
+
+        let lastCartMessageText = '';
+
+        function saveState() {
+            try {
+                localStorage.setItem(STORAGE_KEY, JSON.stringify({
+                    adminIds: state.adminIds,
+                    settings: {
+                        ...state.settings,
+                        adminIds: state.adminIds
+                    },
+                    services: state.services,
+                    cart: state.cart,
+                    leads: state.leads
+                }));
+            } catch (e) {
+                showToast('Не удалось сохранить данные в браузере', 'error');
+            }
+            updateCartBadge();
+            applyAdminVisibility();
+        }
+
+        // ==================== ПРОВЕРКА ДОСТУПА ПО TELEGRAM USER ID ====================
+        function getCurrentTelegramId() {
+            const rawId = tg?.initDataUnsafe?.user?.id;
+            if (rawId === undefined || rawId === null) return null;
+            const numId = Number(rawId);
+            return Number.isFinite(numId) && numId > 0 ? numId : null;
+        }
+
+        function isBrowserPreviewMode() {
+            // Разрешаем тест админки в обычном браузере только когда нет данных Telegram WebApp
+            // и если пользователь не закрыл доступ или явно открывает вне Telegram
+            return !getCurrentTelegramId() && (!tg?.initData || tg.initData.trim() === '');
+        }
+
+        function isAdmin() {
+            const adminList = Array.isArray(state.adminIds) ? state.adminIds.map(Number) : [];
+            // Режим первичной настройки при пустом списке ID
+            if (adminList.length === 0) {
+                return true;
+            }
+            const currentId = getCurrentTelegramId();
+            if (currentId) {
+                return adminList.includes(currentId);
+            }
+            // В обычном браузере вне Telegram разрешаем локальную проверку/настройку
+            return isBrowserPreviewMode();
+        }
+
+        // ==================== ТОСТ-УВЕДОМЛЕНИЯ ====================
+        function showToast(message, type = 'info') {
+            const container = document.getElementById('toast-container');
+            const toast = document.createElement('div');
+            const styles = {
+                info: 'bg-gray-900/95 text-white dark:bg-white/95 dark:text-gray-900',
+                success: 'bg-emerald-600 text-white',
+                error: 'bg-red-600 text-white'
+            };
+            toast.className = `${styles[type] || styles.info} px-4 py-2.5 rounded-2xl text-xs font-medium shadow-lg text-center fade-in backdrop-blur-md`;
+            toast.textContent = message;
+            container.appendChild(toast);
+
+            setTimeout(() => {
+                toast.style.opacity = '0';
+                toast.style.transition = 'opacity 0.2s';
+                setTimeout(() => toast.remove(), 200);
+            }, 2300);
+        }
+
+        // ==================== ВИДИМОСТЬ АДМИНКИ И БАННЕР НАСТРОЙКИ ====================
+        function applyAdminVisibility() {
+            const navAdmin = document.getElementById('nav-admin');
+            const navGrid = document.getElementById('bottom-nav-grid');
+            const hasAccess = isAdmin();
+            const hideInMenu = Boolean(state.settings.hideAdminTab) || !hasAccess;
+
+            if (hideInMenu) {
+                navAdmin.classList.add('hidden');
+                navGrid.classList.remove('grid-cols-3');
+                navGrid.classList.add('grid-cols-2');
+                if (state.activeTab === 'admin') {
+                    switchTab('catalog');
+                }
+            } else {
+                navAdmin.classList.remove('hidden');
+                navGrid.classList.remove('grid-cols-2');
+                navGrid.classList.add('grid-cols-3');
+            }
+
+            renderSetupBanner();
+        }
+
+        function renderSetupBanner() {
+            const catalogView = document.getElementById('view-catalog');
+            let banner = document.getElementById('admin-setup-banner');
+            const currentId = getCurrentTelegramId();
+            const isUnconfigured = state.adminIds.length === 0;
+
+            if (isUnconfigured && currentId) {
+                if (!banner) {
+                    banner = document.createElement('div');
+                    banner.id = 'admin-setup-banner';
+                    catalogView.prepend(banner);
+                }
+                banner.className = 'p-3.5 rounded-2xl bg-amber-500/15 border border-amber-500/30 space-y-2 fade-in';
+                banner.innerHTML = `
+                    <div class="flex items-start gap-2.5">
+                        <span class="text-lg leading-none">🔐</span>
+                        <div class="flex-1">
+                            <div class="text-xs font-bold text-amber-700 dark:text-amber-300">Режим первичной настройки админ-панели</div>
+                            <p class="text-[11px] text-[var(--tg-theme-text-color)]/80 mt-0.5">Ваш Telegram ID: <b class="font-mono">${currentId}</b>. Закрепите доступ за собой.</p>
+                        </div>
+                    </div>
+                    <button type="button" onclick="bindCurrentUserAsOnlyAdmin()" class="w-full py-2 rounded-xl bg-amber-500 text-white text-xs font-semibold active:scale-98 transition">
+                        Сделать мой ID (${currentId}) единственным админом
+                    </button>
+                `;
+            } else if (banner) {
+                banner.remove();
+            }
+        }
+
+        function bindCurrentUserAsOnlyAdmin() {
+            const currentId = getCurrentTelegramId();
+            if (!currentId) {
+                showToast('Не удалось определить Telegram ID', 'error');
+                return;
+            }
+            state.adminIds = [currentId];
+            state.settings.adminIds = [currentId];
+            saveState();
+            triggerHaptic('success');
+            showToast(`Доступ закреплен за ID ${currentId}`, 'success');
+            if (state.activeTab === 'admin') {
+                renderAdmin();
+            }
+        }
+
+        function handleSecretAdminTap() {
+            if (!isAdmin()) {
+                triggerHaptic('error');
+                showToast('Доступ к админ-панели разрешен только администраторам', 'error');
+                return;
+            }
+            switchTab('admin');
+        }
+
+        // ==================== НАВИГАЦИЯ ПО ВКЛАДКАМ ====================
+        function switchTab(tab) {
+            if (tab === 'admin' && !isAdmin()) {
+                triggerHaptic('error');
+                showToast('Доступ запрещен: ваш Telegram ID не в списке администраторов', 'error');
+                return;
+            }
+
+            triggerHaptic('light');
+            state.activeTab = tab;
+
+            ['catalog', 'cart', 'admin'].forEach(t => {
+                document.getElementById(`view-${t}`).classList.add('hidden');
+                const navBtn = document.getElementById(`nav-${t}`);
+                navBtn.classList.remove('text-[var(--tg-theme-button-color)]');
+                navBtn.classList.add('text-[var(--tg-theme-hint-color)]');
+            });
+
+            document.getElementById(`view-${tab}`).classList.remove('hidden');
+            const activeBtn = document.getElementById(`nav-${tab}`);
+            activeBtn.classList.remove('text-[var(--tg-theme-hint-color)]');
+            activeBtn.classList.add('text-[var(--tg-theme-button-color)]');
+
+            if (tab === 'catalog') renderCatalog();
+            if (tab === 'cart') renderCart();
+            if (tab === 'admin') renderAdmin();
+
+            updateTelegramMainButton();
+        }
+
+        function updateTelegramMainButton() {
+            if (!tg?.MainButton) return;
+            try {
+                if (state.activeTab === 'cart' && state.cart.length > 0) {
+                    tg.MainButton.setText('Отправить заявку в чат');
+                    tg.MainButton.show();
+                    tg.MainButton.onClick(sendCartToTelegramChat);
+                } else {
+                    tg.MainButton.hide();
+                    tg.MainButton.offClick(sendCartToTelegramChat);
+                }
+            } catch (e) {
+                // Игнорируем ошибку MainButton вне клиента Telegram
+            }
+        }
+
+        // ==================== ФОРМАТИРОВАНИЕ ЦЕН И КОПИРОВАНИЕ ====================
+        function formatPrice(amount) {
+            const num = Number(amount) || 0;
+            const cur = state.settings.currency || '₽';
+            if (cur === '$') return `$${num.toLocaleString('ru-RU')}`;
+            return `${num.toLocaleString('ru-RU')} ${cur}`;
+        }
+
+        function copyGeneratedText(text) {
+            if (!text) return;
+            const textarea = document.createElement('textarea');
+            textarea.value = text;
+            textarea.style.position = 'fixed';
+            textarea.style.opacity = '0';
+            document.body.appendChild(textarea);
+            textarea.focus();
+            textarea.select();
+            try {
+                document.execCommand('copy');
+                triggerHaptic('success');
+                showToast('Скопировано в буфер обмена', 'success');
+            } catch (e) {
+                showToast('Не удалось скопировать текст', 'error');
+            }
+            document.body.removeChild(textarea);
+        }
+
+        // ==================== РЕГИСТРАЦИЯ И ОТПРАВКА ЗАЯВКИ В TELEGRAM ====================
+        function recordLead(summaryText, totalAmount, sourceType) {
+            const lead = {
+                id: 'lead_' + Date.now(),
+                createdAt: new Date().toLocaleString('ru-RU', {
+                    day: '2-digit',
+                    month: '2-digit',
+                    hour: '2-digit',
+                    minute: '2-digit'
+                }),
+                source: sourceType,
+                total: totalAmount,
+                text: summaryText,
+                clientId: getCurrentTelegramId() || null,
+                clientUsername: tgUser?.username ? '@' + tgUser.username : null
+            };
+            state.leads.unshift(lead);
+            if (state.leads.length > 50) {
+                state.leads = state.leads.slice(0, 50);
+            }
+            saveState();
+        }
+
+        function redirectToTelegramWithText(messageText, meta = null) {
+            const cleanUsername = (state.settings.managerUsername || '').replace(/^@/, '').trim();
+
+            if (!cleanUsername) {
+                showToast('Укажите username получателя в разделе Админка → Чат и ID', 'error');
+                if (isAdmin()) {
+                    switchTab('admin');
+                    switchAdminSubtab('settings');
+                }
+                return;
+            }
+
+            if (meta) {
+                recordLead(messageText, meta.total || 0, meta.source || 'Заявка');
+            }
+
+            const tgUrl = `https://t.me/${cleanUsername}?text=${encodeURIComponent(messageText)}`;
+            triggerHaptic('success');
+
+            if (tg && typeof tg.openTelegramLink === 'function') {
+                tg.openTelegramLink(tgUrl);
+            } else {
+                window.open(tgUrl, '_blank', 'noopener,noreferrer');
+            }
+        }
+
+        function openDirectChat() {
+            const greeting = state.settings.greetingText || 'Здравствуйте! Хочу оформить заявку:';
+            const text = `${greeting}\nПодскажите, пожалуйста, по разработке и срокам.`;
+            redirectToTelegramWithText(text, { total: 0, source: 'Прямой чат' });
+        }
+
+        // ==================== ВИТРИНА УСЛУГ ====================
+        function renderHeader() {
+            document.getElementById('header-shop-name').textContent = state.settings.name || 'Dev & Bots • Junior';
+            document.getElementById('header-subtitle').textContent = state.settings.tagline || '';
+            document.getElementById('shop-logo').textContent = state.settings.logo || '⚡';
+        }
+
+        function renderCategories() {
+            const categories = ['Все', ...new Set(state.services.map(s => s.category).filter(Boolean))];
+            if (!categories.includes(state.selectedCategory)) {
+                state.selectedCategory = 'Все';
+            }
+
+            const container = document.getElementById('category-tabs');
+            container.innerHTML = categories.map(cat => {
+                const isActive = state.selectedCategory === cat;
+                return `
+                    <button type="button" onclick="selectCategory('${cat.replace(/'/g, "\\'")}')"
+                        class="px-3.5 py-1.5 rounded-xl text-xs font-medium whitespace-nowrap transition active:scale-95 ${
+                            isActive
+                            ? 'bg-[var(--tg-theme-button-color)] text-[var(--tg-theme-button-text-color)] shadow-sm'
+                            : 'bg-[var(--tg-theme-bg-color)] text-[var(--tg-theme-hint-color)] border border-black/5 dark:border-white/10'
+                        }">
+                        ${cat}
+                    </button>
+                `;
+            }).join('');
+        }
+
+        function selectCategory(cat) {
+            triggerHaptic('light');
+            state.selectedCategory = cat;
+            renderCategories();
+            renderCatalog();
+        }
+
+        function renderCatalog() {
+            renderHeader();
+            renderCategories();
+
+            const query = document.getElementById('search-input').value.toLowerCase().trim();
+            const grid = document.getElementById('products-grid');
+
+            const filtered = state.services.filter(srv => {
+                const matchCat = state.selectedCategory === 'Все' || srv.category === state.selectedCategory;
+                const tariffsText = (srv.tariffs || []).map(t => `${t.name} ${t.note || ''}`).join(' ').toLowerCase();
+                const searchBlob = `${srv.title} ${srv.shortDesc || ''} ${srv.fullDesc || ''} ${tariffsText}`.toLowerCase();
+                const matchSearch = !query || searchBlob.includes(query);
+                return matchCat && matchSearch;
+            });
+
+            if (filtered.length === 0) {
+                grid.innerHTML = `
+                    <div class="col-span-2 py-12 text-center text-[var(--tg-theme-hint-color)]">
+                        <div class="text-4xl mb-2">🔍</div>
+                        <p class="text-sm font-medium">Услуги не найдены</p>
+                    </div>
+                `;
+                return;
+            }
+
+            grid.innerHTML = filtered.map(srv => {
+                const prices = (srv.tariffs || []).map(t => Number(t.price) || 0);
+                const minPrice = prices.length > 0 ? Math.min(...prices) : 0;
+                const hasMultiple = (srv.tariffs || []).length > 1;
+                const iconChar = srv.icon || '⚡';
+                const descText = srv.shortDesc || srv.fullDesc || '';
+
+                const mediaHtml = srv.image
+                    ? `<img src="${srv.image}" alt="${srv.title}" onerror="this.style.display='none';this.nextElementSibling.style.display='flex'" class="w-full h-full object-cover"><div class="hidden w-full h-full items-center justify-center text-4xl">${iconChar}</div>`
+                    : `<span class="text-4xl">${iconChar}</span>`;
+
+                return `
+                    <div onclick="openProductModal('${srv.id}')" class="bg-[var(--tg-theme-bg-color)] rounded-2xl p-3 border border-black/5 dark:border-white/10 flex flex-col justify-between active:scale-[0.97] transition cursor-pointer shadow-xs relative overflow-hidden">
+                        ${srv.badge ? `<span class="absolute top-2.5 right-2.5 px-2 py-0.5 rounded-lg text-[10px] font-bold bg-emerald-500 text-white shadow-xs z-10">${srv.badge}</span>` : ''}
+
+                        <div>
+                            <div class="w-full h-24 rounded-xl bg-[var(--tg-theme-secondary-bg-color)] flex items-center justify-center mb-2.5 overflow-hidden">
+                                ${mediaHtml}
+                            </div>
+                            <span class="text-[10px] text-[var(--tg-theme-hint-color)] font-medium">${srv.category || 'Услуги'}</span>
+                            <h3 class="font-bold text-sm leading-snug line-clamp-2 mt-0.5">${srv.title}</h3>
+                            <p class="text-[11px] text-[var(--tg-theme-hint-color)] line-clamp-2 mt-1 leading-tight">${descText}</p>
+                        </div>
+
+                        <div class="mt-3 pt-2 border-t border-black/5 dark:border-white/10 flex items-center justify-between">
+                            <div>
+                                <span class="text-[10px] text-[var(--tg-theme-hint-color)] block">${hasMultiple ? 'от' : 'Стоимость'}</span>
+                                <span class="font-bold text-sm">${formatPrice(minPrice)}</span>
+                            </div>
+                            <div class="px-2.5 py-1 rounded-xl bg-[var(--tg-theme-button-color)]/10 text-[var(--tg-theme-button-color)] text-[11px] font-semibold">
+                                Тарифы
+                            </div>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+
+            lucide.createIcons();
+        }
+
+        // ==================== МОДАЛЬНОЕ ОКНО ВЫБОРА ТАРИФА И ЗАЯВКИ ====================
+        function openProductModal(serviceId) {
+            triggerHaptic('light');
+            const srv = state.services.find(s => s.id === serviceId);
+            if (!srv || !srv.tariffs || srv.tariffs.length === 0) return;
+
+            state.activeProductModal = srv;
+            state.selectedTariffId = srv.tariffs[0].id;
+            document.getElementById('modal-client-note').value = '';
+
+            const iconChar = srv.icon || '⚡';
+            const imgBox = document.getElementById('modal-prod-img');
+            imgBox.innerHTML = srv.image
+                ? `<img src="${srv.image}" alt="${srv.title}" class="w-full h-full object-cover" onerror="this.parentElement.textContent='${iconChar}'">`
+                : iconChar;
+
+            document.getElementById('modal-prod-category').textContent = srv.category || 'Услуги';
+            document.getElementById('modal-prod-title').textContent = srv.title;
+            document.getElementById('modal-prod-badge').textContent = srv.badge || '';
+            document.getElementById('modal-prod-desc').textContent = srv.fullDesc || srv.shortDesc || '';
+
+            renderModalTariffs();
+            document.getElementById('product-modal').classList.remove('hidden');
+            lucide.createIcons();
+        }
+
+        function renderModalTariffs() {
+            const srv = state.activeProductModal;
+            if (!srv) return;
+            const list = document.getElementById('modal-tariffs-list');
+
+            list.innerHTML = srv.tariffs.map(t => {
+                const isSelected = t.id === state.selectedTariffId;
+                return `
+                    <div onclick="selectTariff('${t.id}')"
+                        class="p-3 rounded-2xl border-2 transition cursor-pointer flex items-start justify-between gap-2 ${
+                            isSelected
+                            ? 'border-[var(--tg-theme-button-color)] bg-[var(--tg-theme-button-color)]/5'
+                            : 'border-transparent bg-[var(--tg-theme-secondary-bg-color)]'
+                        }">
+                        <div class="min-w-0">
+                            <div class="font-semibold text-sm">${t.name}</div>
+                            ${t.note ? `<p class="text-xs text-[var(--tg-theme-hint-color)] mt-0.5 leading-snug">${t.note}</p>` : ''}
+                        </div>
+                        <div class="text-right shrink-0">
+                            <span class="font-bold text-sm">${formatPrice(t.price)}</span>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+
+            const activeTariff = srv.tariffs.find(t => t.id === state.selectedTariffId) || srv.tariffs[0];
+            document.getElementById('modal-selected-price').textContent = formatPrice(activeTariff ? activeTariff.price : 0);
+            updateModalPreview();
+        }
+
+        function buildUserContactLine() {
+            if (!state.settings.includeUserContact) return '';
+            const currentId = getCurrentTelegramId();
+            if (!tgUser && !currentId) return '';
+
+            const fullName = `${tgUser?.first_name || ''} ${tgUser?.last_name || ''}`.trim();
+            const uname = tgUser?.username ? `@${tgUser.username}` : '';
+            const idPart = currentId ? `ID: ${currentId}` : '';
+            const details = [fullName, uname, idPart].filter(Boolean).join(' • ');
+            return details ? `👤 Клиент: ${details}` : '';
+        }
+
+        function getSingleOrderMessage() {
+            const srv = state.activeProductModal;
+            if (!srv) return '';
+            const tariff = srv.tariffs.find(t => t.id === state.selectedTariffId) || srv.tariffs[0];
+            const note = document.getElementById('modal-client-note').value.trim();
+            const greeting = state.settings.greetingText || 'Здравствуйте! Хочу оформить заявку:';
+
+            const lines = [
+                greeting,
+                '',
+                `🔹 Услуга: ${srv.title}`,
+                `📦 Тариф: ${tariff.name}`,
+                `💰 Ориентир стоимости: ${formatPrice(tariff.price)}`
+            ];
+
+            if (tariff.note) {
+                lines.push(`ℹ️ Детали тарифа: ${tariff.note}`);
+            }
+
+            if (note) {
+                lines.push(`📝 Комментарий: ${note}`);
+            }
+
+            const contactLine = buildUserContactLine();
+            if (contactLine) {
+                lines.push(contactLine);
+            }
+
+            return lines.join('\n');
+        }
+
+        function updateModalPreview() {
+            document.getElementById('modal-message-preview').textContent = getSingleOrderMessage();
+        }
+
+        function selectTariff(tariffId) {
+            triggerHaptic('light');
+            state.selectedTariffId = tariffId;
+            renderModalTariffs();
+        }
+
+        function closeProductModal() {
+            document.getElementById('product-modal').classList.add('hidden');
+        }
+
+        function orderSingleInChat() {
+            const srv = state.activeProductModal;
+            if (!srv) return;
+            const tariff = srv.tariffs.find(t => t.id === state.selectedTariffId) || srv.tariffs[0];
+            const message = getSingleOrderMessage();
+            closeProductModal();
+            redirectToTelegramWithText(message, {
+                total: Number(tariff?.price) || 0,
+                source: `Услуга: ${srv.title}`
+            });
+        }
+
+        function addSelectedToCart() {
+            const srv = state.activeProductModal;
+            const tariff = srv?.tariffs.find(t => t.id === state.selectedTariffId);
+            if (!srv || !tariff) return;
+
+            const existingIndex = state.cart.findIndex(
+                item => item.serviceId === srv.id && item.tariffId === tariff.id
+            );
+
+            if (existingIndex > -1) {
+                state.cart[existingIndex].qty += 1;
+            } else {
+                state.cart.push({
+                    serviceId: srv.id,
+                    tariffId: tariff.id,
+                    title: srv.title,
+                    tariffName: tariff.name,
+                    price: Number(tariff.price) || 0,
+                    icon: srv.icon || '⚡',
+                    qty: 1
+                });
+            }
+
+            saveState();
+            triggerHaptic('success');
+            closeProductModal();
+            showToast(`Добавлено в подборку: ${srv.title}`, 'success');
+        }
+
+        // ==================== ПОДБОРКА НЕСКОЛЬКИХ УСЛУГ ====================
+        function updateCartBadge() {
+            const totalQty = state.cart.reduce((sum, item) => sum + (Number(item.qty) || 0), 0);
+            const badge = document.getElementById('cart-badge');
+            if (totalQty > 0) {
+                badge.textContent = totalQty;
+                badge.classList.remove('hidden');
+            } else {
+                badge.classList.add('hidden');
+            }
+        }
+
+        function renderCart() {
+            const list = document.getElementById('cart-items-list');
+            const checkout = document.getElementById('checkout-section');
+            const clearBtn = document.getElementById('clear-cart-btn');
+
+            if (state.cart.length === 0) {
+                checkout.classList.add('hidden');
+                clearBtn.classList.add('hidden');
+                list.innerHTML = `
+                    <div class="bg-[var(--tg-theme-bg-color)] rounded-3xl p-8 text-center border border-black/5 dark:border-white/10">
+                        <div class="text-5xl mb-3">📋</div>
+                        <h3 class="font-bold text-base">Подборка пока пуста</h3>
+                        <p class="text-xs text-[var(--tg-theme-hint-color)] mt-1 mb-4">Вы можете заказать услугу сразу из карточки или добавить сюда несколько позиций</p>
+                        <button type="button" onclick="switchTab('catalog')" class="px-5 py-2.5 rounded-xl bg-[var(--tg-theme-button-color)] text-[var(--tg-theme-button-text-color)] text-xs font-semibold">
+                            Перейти к услугам
+                        </button>
+                    </div>
+                `;
+                updateTelegramMainButton();
+                return;
+            }
+
+            checkout.classList.remove('hidden');
+            clearBtn.classList.remove('hidden');
+
+            list.innerHTML = state.cart.map((item, idx) => `
+                <div class="bg-[var(--tg-theme-bg-color)] p-3 rounded-2xl border border-black/5 dark:border-white/10 flex items-center gap-3">
+                    <div class="w-12 h-12 rounded-xl bg-[var(--tg-theme-secondary-bg-color)] flex items-center justify-center text-2xl shrink-0">
+                        ${item.icon || '⚡'}
+                    </div>
+                    <div class="flex-1 min-w-0">
+                        <h4 class="font-bold text-sm truncate">${item.title}</h4>
+                        <p class="text-xs text-[var(--tg-theme-hint-color)] truncate">${item.tariffName}</p>
+                        <p class="font-semibold text-sm mt-0.5">${formatPrice(item.price * item.qty)}</p>
+                    </div>
+                    <div class="flex items-center gap-2 bg-[var(--tg-theme-secondary-bg-color)] rounded-xl p-1 shrink-0">
+                        <button type="button" onclick="changeCartQty(${idx}, -1)" class="w-7 h-7 rounded-lg bg-[var(--tg-theme-bg-color)] flex items-center justify-center font-bold text-sm active:scale-90 transition">-</button>
+                        <span class="text-xs font-bold w-4 text-center">${item.qty}</span>
+                        <button type="button" onclick="changeCartQty(${idx}, 1)" class="w-7 h-7 rounded-lg bg-[var(--tg-theme-bg-color)] flex items-center justify-center font-bold text-sm active:scale-90 transition">+</button>
+                    </div>
+                </div>
+            `).join('');
+
+            const total = state.cart.reduce((sum, item) => sum + (Number(item.price) || 0) * (Number(item.qty) || 0), 0);
+            document.getElementById('summary-total').textContent = formatPrice(total);
+            updateCartPreview();
+            updateTelegramMainButton();
+            lucide.createIcons();
+        }
+
+        function updateCartPreview() {
+            const total = state.cart.reduce((sum, item) => sum + (Number(item.price) || 0) * (Number(item.qty) || 0), 0);
+            const note = document.getElementById('cart-comment-input').value.trim();
+            const greeting = state.settings.greetingText || 'Здравствуйте! Хочу оформить заявку:';
+
+            const lines = [greeting, ''];
+
+            state.cart.forEach((item, index) => {
+                const qtyLabel = item.qty > 1 ? ` × ${item.qty}` : '';
+                lines.push(`${index + 1}. ${item.title} — ${item.tariffName}${qtyLabel} (${formatPrice(item.price * item.qty)})`);
+            });
+
+            lines.push('');
+            lines.push(`💰 Итого ориентировочно: ${formatPrice(total)}`);
+
+            if (note) {
+                lines.push(`📝 Комментарий: ${note}`);
+            }
+
+            const contactLine = buildUserContactLine();
+            if (contactLine) {
+                lines.push(contactLine);
+            }
+
+            lastCartMessageText = lines.join('\n');
+            document.getElementById('cart-message-preview').textContent = lastCartMessageText;
+        }
+
+        function changeCartQty(index, delta) {
+            triggerHaptic('light');
+            state.cart[index].qty += delta;
+            if (state.cart[index].qty <= 0) {
+                state.cart.splice(index, 1);
+            }
+            saveState();
+            renderCart();
+        }
+
+        function clearCart() {
+            state.cart = [];
+            saveState();
+            renderCart();
+            showToast('Подборка очищена');
+        }
+
+        function sendCartToTelegramChat() {
+            if (state.cart.length === 0) return;
+            updateCartPreview();
+            const total = state.cart.reduce((sum, item) => sum + (Number(item.price) || 0) * (Number(item.qty) || 0), 0);
+            redirectToTelegramWithText(lastCartMessageText, {
+                total,
+                source: `Подборка (${state.cart.length} поз.)`
+            });
+        }
+
+        // ==================== АДМИН-ПАНЕЛЬ ====================
+        function switchAdminSubtab(sub) {
+            if (!isAdmin()) {
+                showToast('Доступ запрещен', 'error');
+                return;
+            }
+            triggerHaptic('light');
+            ['products', 'leads', 'settings', 'export'].forEach(s => {
+                document.getElementById(`admin-sub-${s}`).classList.add('hidden');
+                const btn = document.getElementById(`admin-tab-${s}`);
+                btn.classList.remove('bg-[var(--tg-theme-button-color)]', 'text-[var(--tg-theme-button-text-color)]');
+                btn.classList.add('text-[var(--tg-theme-hint-color)]');
+            });
+
+            document.getElementById(`admin-sub-${sub}`).classList.remove('hidden');
+            const active = document.getElementById(`admin-tab-${sub}`);
+            active.classList.remove('text-[var(--tg-theme-hint-color)]');
+            active.classList.add('bg-[var(--tg-theme-button-color)]', 'text-[var(--tg-theme-button-text-color)]');
+
+            renderAdmin();
+        }
+
+        function renderAdmin() {
+            if (!isAdmin()) return;
+
+            // 1. Список услуг для редактирования
+            const prodList = document.getElementById('admin-products-list');
+            prodList.innerHTML = state.services.map(srv => {
+                const prices = (srv.tariffs || []).map(t => Number(t.price) || 0);
+                const minPrice = prices.length > 0 ? Math.min(...prices) : 0;
+                return `
+                    <div class="bg-[var(--tg-theme-bg-color)] p-3 rounded-2xl border border-black/5 dark:border-white/10 flex items-center justify-between gap-3">
+                        <div class="flex items-center gap-3 min-w-0">
+                            <div class="w-11 h-11 rounded-xl bg-[var(--tg-theme-secondary-bg-color)] flex items-center justify-center text-2xl shrink-0">
+                                ${srv.icon || '⚡'}
+                            </div>
+                            <div class="min-w-0">
+                                <h4 class="font-bold text-sm truncate">${srv.title}</h4>
+                                <p class="text-xs text-[var(--tg-theme-hint-color)]">Тарифов: ${(srv.tariffs || []).length} • от ${formatPrice(minPrice)}</p>
+                            </div>
+                        </div>
+                        <div class="flex items-center gap-1.5 shrink-0">
+                            <button type="button" onclick="openProductEditor('${srv.id}')" class="p-2 rounded-xl bg-[var(--tg-theme-secondary-bg-color)] text-[var(--tg-theme-text-color)] active:scale-90 transition" title="Редактировать">
+                                <i data-lucide="pencil" class="w-4 h-4"></i>
+                            </button>
+                            <button type="button" onclick="deleteProduct('${srv.id}')" class="p-2 rounded-xl bg-red-500/10 text-red-500 active:scale-90 transition" title="Удалить">
+                                <i data-lucide="trash-2" class="w-4 h-4"></i>
+                            </button>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+
+            // 2. Журнал заявок
+            renderLeadsList();
+
+            // 3. Поля настроек чата и витрины
+            document.getElementById('setting-target-username').value = state.settings.managerUsername || '';
+            document.getElementById('setting-greeting').value = state.settings.greetingText || '';
+            document.getElementById('setting-include-user').checked = Boolean(state.settings.includeUserContact);
+            document.getElementById('setting-shop-name').value = state.settings.name || '';
+            document.getElementById('setting-shop-subtitle').value = state.settings.tagline || '';
+            document.getElementById('setting-currency').value = state.settings.currency || '₽';
+            document.getElementById('setting-logo').value = state.settings.logo || '⚡';
+            document.getElementById('setting-hide-admin-tab').checked = Boolean(state.settings.hideAdminTab);
+
+            // 4. Блок прав доступа по Telegram User ID
+            renderAdminAccessSection();
+
+            lucide.createIcons();
+        }
+
+        function renderLeadsList() {
+            const leadsContainer = document.getElementById('admin-leads-list');
+            const clearBtn = document.getElementById('clear-leads-btn');
+
+            if (!state.leads || state.leads.length === 0) {
+                clearBtn.classList.add('hidden');
+                leadsContainer.innerHTML = `
+                    <div class="bg-[var(--tg-theme-bg-color)] p-6 rounded-2xl border border-black/5 dark:border-white/10 text-center text-[var(--tg-theme-hint-color)]">
+                        <p class="text-xs font-medium">Сформированных заявок пока нет</p>
+                        <p class="text-[11px] mt-1">Когда пользователь нажмет кнопку перехода в чат, заявка появится здесь</p>
+                    </div>
+                `;
+                return;
+            }
+
+            clearBtn.classList.remove('hidden');
+            leadsContainer.innerHTML = state.leads.map(lead => `
+                <div class="bg-[var(--tg-theme-bg-color)] p-3.5 rounded-2xl border border-black/5 dark:border-white/10 space-y-2">
+                    <div class="flex items-center justify-between gap-2">
+                        <span class="text-xs font-bold">${lead.source}</span>
+                        <span class="text-[11px] text-[var(--tg-theme-hint-color)]">${lead.createdAt}</span>
+                    </div>
+                    <pre class="text-[11px] whitespace-pre-wrap font-sans bg-[var(--tg-theme-secondary-bg-color)] p-2.5 rounded-xl leading-snug">${lead.text}</pre>
+                    <div class="flex items-center justify-between pt-0.5">
+                        <span class="text-xs font-semibold">${lead.total ? formatPrice(lead.total) : 'Уточняется'}</span>
+                        <button type="button" onclick="copyGeneratedText(decodeURIComponent('${encodeURIComponent(lead.text)}'))" class="text-xs text-[var(--tg-theme-button-color)] font-medium flex items-center gap-1">
+                            <i data-lucide="copy" class="w-3.5 h-3.5"></i> Копировать
+                        </button>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        function clearLeadsLog() {
+            state.leads = [];
+            saveState();
+            renderLeadsList();
+            showToast('Журнал заявок очищен');
+        }
+
+        function renderAdminAccessSection() {
+            const userCard = document.getElementById('current-tg-user-card');
+            const idsList = document.getElementById('admin-ids-list');
+            const currentId = getCurrentTelegramId();
+
+            if (currentId && tgUser) {
+                const fullName = `${tgUser.first_name || ''} ${tgUser.last_name || ''}`.trim() || 'Пользователь Telegram';
+                const usernameLabel = tgUser.username ? `@${tgUser.username}` : 'без username';
+                const alreadyAdded = state.adminIds.includes(currentId);
+
+                userCard.innerHTML = `
+                    <div class="flex items-center justify-between gap-2">
+                        <div class="min-w-0">
+                            <div class="text-[11px] text-[var(--tg-theme-hint-color)]">Текущий пользователь Telegram:</div>
+                            <div class="text-xs font-bold truncate">${fullName} (${usernameLabel})</div>
+                            <div class="text-xs font-mono text-[var(--tg-theme-button-color)] mt-0.5">ID: ${currentId}</div>
+                        </div>
+                        <button type="button" onclick="copyGeneratedText('${currentId}')" class="p-2 rounded-lg bg-[var(--tg-theme-bg-color)] text-[var(--tg-theme-hint-color)] active:scale-90 transition shrink-0" title="Скопировать ID">
+                            <i data-lucide="copy" class="w-3.5 h-3.5"></i>
+                        </button>
+                    </div>
+                    ${!alreadyAdded ? `
+                        <button type="button" onclick="addAdminId(${currentId})" class="w-full py-2 rounded-xl bg-[var(--tg-theme-button-color)]/15 text-[var(--tg-theme-button-color)] text-xs font-semibold active:scale-98 transition">
+                            + Добавить мой ID (${currentId}) в список админов
+                        </button>
+                    ` : `
+                        <div class="text-[11px] text-emerald-500 font-medium flex items-center gap-1">
+                            <i data-lucide="check-circle-2" class="w-3.5 h-3.5"></i> Ваш Telegram ID подтвержден в списке администраторов
+                        </div>
+                    `}
+                `;
+            } else {
+                userCard.innerHTML = `
+                    <div class="flex items-center gap-2 text-amber-600 dark:text-amber-400">
+                        <i data-lucide="alert-triangle" class="w-4 h-4 shrink-0"></i>
+                        <div class="text-xs font-medium">Открыто вне Telegram — ID не передан</div>
+                    </div>
+                    <p class="text-[11px] text-[var(--tg-theme-hint-color)] leading-snug">
+                        Внутри Telegram проверка идет по <code>Telegram.WebApp.initDataUnsafe.user.id</code>. Сейчас в списке настроен ID <code>1096714189</code>.
+                    </p>
+                `;
+            }
+
+            if (state.adminIds.length === 0) {
+                idsList.innerHTML = `
+                    <div class="p-2.5 rounded-xl bg-amber-500/10 text-amber-700 dark:text-amber-300 text-[11px]">
+                        Список пуст — активирован режим первичной настройки.
+                    </div>
+                `;
+            } else {
+                idsList.innerHTML = state.adminIds.map(id => `
+                    <div class="flex items-center justify-between px-3 py-2 rounded-xl bg-[var(--tg-theme-secondary-bg-color)]">
+                        <div class="flex items-center gap-2">
+                            <span class="font-mono text-xs font-bold">${id}</span>
+                            ${id === currentId ? '<span class="px-1.5 py-0.5 rounded text-[10px] bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 font-semibold">Вы</span>' : ''}
+                        </div>
+                        <button type="button" onclick="removeAdminId(${id})" class="px-2 py-1 rounded-lg text-red-500 hover:bg-red-500/10 text-xs font-medium transition">
+                            Удалить
+                        </button>
+                    </div>
+                `).join('');
+            }
+        }
+
+        function addAdminId(numericId) {
+            const cleanId = Number(numericId);
+            if (!Number.isFinite(cleanId) || cleanId <= 0) {
+                showToast('Введите корректный числовой Telegram ID', 'error');
+                return;
+            }
+            if (state.adminIds.includes(cleanId)) {
+                showToast('Этот ID уже добавлен', 'info');
+                return;
+            }
+            state.adminIds.push(cleanId);
+            state.settings.adminIds = [...state.adminIds];
+            saveState();
+            triggerHaptic('success');
+            showToast(`ID ${cleanId} добавлен`, 'success');
+            renderAdmin();
+        }
+
+        function addAdminIdFromInput() {
+            const input = document.getElementById('new-admin-id-input');
+            const val = Number(input.value.trim());
+            if (!val || val <= 0) {
+                showToast('Введите числовой Telegram ID', 'error');
+                return;
+            }
+            addAdminId(val);
+            input.value = '';
+        }
+
+        function removeAdminId(idToRemove) {
+            state.adminIds = state.adminIds.filter(id => id !== Number(idToRemove));
+            state.settings.adminIds = [...state.adminIds];
+            saveState();
+            triggerHaptic('warning');
+            showToast(`ID ${idToRemove} удален`);
+            renderAdmin();
+        }
+
+        function saveShopSettings() {
+            state.settings.managerUsername = document.getElementById('setting-target-username').value.replace(/^@/, '').trim();
+            state.settings.greetingText = document.getElementById('setting-greeting').value || 'Здравствуйте! Хочу оформить заявку:';
+            state.settings.includeUserContact = document.getElementById('setting-include-user').checked;
+            state.settings.name = document.getElementById('setting-shop-name').value || 'Dev & Bots • Junior';
+            state.settings.tagline = document.getElementById('setting-shop-subtitle').value || '';
+            state.settings.currency = document.getElementById('setting-currency').value || '₽';
+            state.settings.logo = document.getElementById('setting-logo').value || '⚡';
+            state.settings.hideAdminTab = document.getElementById('setting-hide-admin-tab').checked;
+            state.settings.adminIds = [...state.adminIds];
+
+            saveState();
+            renderHeader();
+        }
+
+        function generateExportCode() {
+            const exportObj = {
+                settings: {
+                    name: state.settings.name,
+                    tagline: state.settings.tagline,
+                    logo: state.settings.logo,
+                    currency: state.settings.currency,
+                    managerUsername: state.settings.managerUsername,
+                    greetingText: state.settings.greetingText,
+                    adminIds: [...state.adminIds],
+                    hideAdminTab: Boolean(state.settings.hideAdminTab)
+                },
+                services: state.services
+            };
+            const codeString = `const INITIAL_APP_CONFIG = ${JSON.stringify(exportObj, null, 2)};`;
+            const box = document.getElementById('export-code-box');
+            box.value = codeString;
+            copyGeneratedText(codeString);
+        }
+
+        // ==================== КОНСТРУКТОР УСЛУГ И ТАРИФОВ ====================
+        function openProductEditor(serviceId = null) {
+            triggerHaptic('light');
+            const container = document.getElementById('editor-tariffs-container');
+            container.innerHTML = '';
+
+            if (serviceId) {
+                const srv = state.services.find(s => s.id === serviceId);
+                if (!srv) return;
+                document.getElementById('editor-title').textContent = 'Редактировать услугу';
+                document.getElementById('edit-prod-id').value = srv.id;
+                document.getElementById('edit-prod-emoji').value = srv.icon || '⚡';
+                document.getElementById('edit-prod-name').value = srv.title || '';
+                document.getElementById('edit-prod-category').value = srv.category || 'Боты';
+                document.getElementById('edit-prod-badge').value = srv.badge || '';
+                document.getElementById('edit-prod-image').value = srv.image || '';
+                document.getElementById('edit-prod-short-desc').value = srv.shortDesc || '';
+                document.getElementById('edit-prod-desc').value = srv.fullDesc || '';
+
+                (srv.tariffs || []).forEach(t => addTariffRow(t.name, t.price, t.note));
+            } else {
+                document.getElementById('editor-title').textContent = 'Новая услуга';
+                document.getElementById('product-form').reset();
+                document.getElementById('edit-prod-id').value = '';
+                document.getElementById('edit-prod-category').value = 'Боты';
+                addTariffRow('Базовый тариф', 5000, 'Сроки, состав работ и ориентир цены');
+                addTariffRow('Расширенный тариф', 15000, 'Дополнительные функции и поддержка');
+            }
+
+            document.getElementById('editor-modal').classList.remove('hidden');
+            lucide.createIcons();
+        }
+
+        function addTariffRow(name = '', price = '', note = '') {
+            const container = document.getElementById('editor-tariffs-container');
+            const row = document.createElement('div');
+            row.className = 'tariff-row p-2.5 rounded-xl bg-[var(--tg-theme-secondary-bg-color)] space-y-2';
+            row.innerHTML = `
+                <div class="grid grid-cols-3 gap-2">
+                    <input type="text" class="t-name col-span-2 px-2.5 py-1.5 rounded-lg bg-[var(--tg-theme-bg-color)] text-xs font-medium outline-none" placeholder="Название тарифа *" value="${name}" required>
+                    <input type="number" class="t-price px-2.5 py-1.5 rounded-lg bg-[var(--tg-theme-bg-color)] text-xs font-bold outline-none" placeholder="Цена *" value="${price}" required min="0">
+                </div>
+                <div class="flex gap-2">
+                    <input type="text" class="t-note flex-1 px-2.5 py-1.5 rounded-lg bg-[var(--tg-theme-bg-color)] text-[11px] outline-none" placeholder="Примечание (срок, диапазон цены, детали)" value="${note}">
+                    <button type="button" onclick="removeTariffRow(this)" class="px-2 rounded-lg text-red-500 hover:bg-red-500/10 text-xs" title="Удалить тариф">
+                        ✕
+                    </button>
+                </div>
+            `;
+            container.appendChild(row);
+        }
+
+        function removeTariffRow(btn) {
+            const rows = document.querySelectorAll('.tariff-row');
+            if (rows.length <= 1) {
+                showToast('Должен остаться хотя бы один тариф', 'error');
+                return;
+            }
+            btn.closest('.tariff-row').remove();
+        }
+
+        function saveProductForm(e) {
+            e.preventDefault();
+            const id = document.getElementById('edit-prod-id').value;
+            const tariffRows = document.querySelectorAll('.tariff-row');
+
+            const tariffs = Array.from(tariffRows).map((row, idx) => ({
+                id: 't_' + Date.now() + '_' + idx,
+                name: row.querySelector('.t-name').value.trim(),
+                price: Number(row.querySelector('.t-price').value) || 0,
+                note: row.querySelector('.t-note').value.trim()
+            }));
+
+            const fullDescVal = document.getElementById('edit-prod-desc').value.trim();
+            const shortDescVal = document.getElementById('edit-prod-short-desc').value.trim() || fullDescVal;
+
+            const serviceData = {
+                id: id || 'srv-' + Date.now(),
+                icon: document.getElementById('edit-prod-emoji').value.trim() || '⚡',
+                title: document.getElementById('edit-prod-name').value.trim(),
+                category: document.getElementById('edit-prod-category').value.trim() || 'Боты',
+                badge: document.getElementById('edit-prod-badge').value.trim(),
+                image: document.getElementById('edit-prod-image').value.trim(),
+                shortDesc: shortDescVal,
+                fullDesc: fullDescVal || shortDescVal,
+                tariffs
+            };
+
+            if (id) {
+                const idx = state.services.findIndex(s => s.id === id);
+                if (idx > -1) state.services[idx] = serviceData;
+                showToast('Услуга обновлена', 'success');
+            } else {
+                state.services.unshift(serviceData);
+                showToast('Новая услуга добавлена', 'success');
+            }
+
+            saveState();
+            closeProductEditor();
+            renderAdmin();
+            triggerHaptic('success');
+        }
+
+        function deleteProduct(id) {
+            state.services = state.services.filter(s => s.id !== id);
+            saveState();
+            renderAdmin();
+            triggerHaptic('warning');
+            showToast('Услуга удалена');
+        }
+
+        function closeProductEditor() {
+            document.getElementById('editor-modal').classList.add('hidden');
+        }
+
+        function resetDemoData() {
+            try {
+                localStorage.removeItem(STORAGE_KEY);
+            } catch (e) {}
+            state.adminIds = Array.isArray(INITIAL_APP_CONFIG.settings?.adminIds)
+                ? [...INITIAL_APP_CONFIG.settings.adminIds]
+                : [];
+            state.settings = JSON.parse(JSON.stringify(INITIAL_APP_CONFIG.settings));
+            state.services = JSON.parse(JSON.stringify(INITIAL_APP_CONFIG.services));
+            state.cart = [];
+            state.leads = [];
+            saveState();
+            if (isAdmin()) {
+                renderAdmin();
+            }
+            renderCatalog();
+            showToast('Настройки восстановлены из INITIAL_APP_CONFIG', 'success');
+        }
+
+        // ==================== ПЕРЕКЛЮЧЕНИЕ ТЕМЫ ====================
+        function toggleTheme() {
+            triggerHaptic('light');
+            document.body.classList.toggle('dark-theme');
+            const isDark = document.body.classList.contains('dark-theme');
+            const icon = document.getElementById('theme-icon');
+            icon.setAttribute('data-lucide', isDark ? 'sun' : 'moon');
+            lucide.createIcons();
+        }
+
+        // ==================== ЗАПУСК ПРИЛОЖЕНИЯ ====================
+        window.addEventListener('DOMContentLoaded', () => {
+            const urlParams = new URLSearchParams(window.location.search);
+            const wantsAdmin = urlParams.get('admin') === '1';
+
+            applyAdminVisibility();
+            updateCartBadge();
+            renderCatalog();
+
+            if (wantsAdmin) {
+                if (isAdmin()) {
+                    switchTab('admin');
+                } else {
+                    showToast('Доступ запрещен: ваш Telegram ID не в списке администраторов', 'error');
+                }
+            }
+
+            lucide.createIcons();
+        });
+    </script>
+</body>
+</html>
